@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-EMAIL_TOKEN = "[MAIL]"  # DEMO: intentionally broken to show the CI pipeline failing
+EMAIL_TOKEN = "[EMAIL]"
 PHONE_TOKEN = "[PHONE]"
 CARD_TOKEN = "[CARD]"
 
