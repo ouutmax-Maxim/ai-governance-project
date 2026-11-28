@@ -1,0 +1,70 @@
+name: AI Governance Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  governance-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: "Check 1: risk-register.csv exists"
+        run: |
+          if [ ! -f governance/risk-register.csv ]; then
+            echo "::error file=governance/risk-register.csv::Required governance file is missing"
+            exit 1
+          fi
+          risks=$(( $(wc -l < governance/risk-register.csv) - 1 ))
+          echo "Risk register found with $risks risks"
+          if [ "$risks" -lt 5 ]; then
+            echo "::error file=governance/risk-register.csv::At least 5 risks are required (found $risks)"
+            exit 1
+          fi
+
+      - name: "Check 2: ai-governance-policy.md exists"
+        run: |
+          f=governance/ai-governance-policy.md
+          if [ ! -f "$f" ]; then
+            echo "::error file=$f::Required governance file is missing"
+            exit 1
+          fi
+          for section in "Purpose and Scope" "Data Protection" "Human Oversight" "Transparency" "Audit Logging" "Incident Reporting"; do
+            grep -q "$section" "$f" || { echo "::error file=$f::Missing section: $section"; exit 1; }
+          done
+          echo "Governance policy found with all required sections"
+
+      - name: "Check 3: PII protection tests"
+        run: python -m pytest tests/test_privacy.py -v
+
+      - name: "Check 4: Human oversight tests"
+        if: success() || failure()
+        run: python -m pytest tests/test_human_review.py -v
+
+      - name: "Check 5: Audit logging tests"
+        if: success() || failure()
+        run: python -m pytest tests/test_audit_logging.py -v --junitxml=reports/audit.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: governance-test-report
+          path: reports/
+          if-no-files-found: ignore

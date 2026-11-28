@@ -1,0 +1,3 @@
+# Optional: only needed to use a real OpenAI model (set OPENAI_API_KEY).
+# Without it the app runs on the built-in offline mock model.
+openai>=1.0
